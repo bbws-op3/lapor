@@ -148,6 +148,12 @@
       border: 1px solid #cfc;
     }
     
+    .alert-info {
+      background: #eef;
+      color: #33c;
+      border: 1px solid #ccf;
+    }
+    
     .loading {
       display: inline-block;
       width: 16px;
@@ -169,6 +175,17 @@
       margin-top: 25px;
       font-size: 12px;
       color: #888;
+    }
+    
+    .debug-info {
+      margin-top: 15px;
+      padding: 10px;
+      background: #f5f5f5;
+      border-radius: 8px;
+      font-size: 11px;
+      color: #666;
+      font-family: monospace;
+      display: none;
     }
     
     /* Modal Ganti Password */
@@ -253,6 +270,8 @@
       </button>
     </form>
     
+    <div class="debug-info" id="debugInfo"></div>
+    
     <div class="footer-info">
       <p>© 2026 BBWS Brantas</p>
       <p style="margin-top: 5px;">Program Mandiri - Zero Cost</p>
@@ -304,13 +323,16 @@
   
   <script>
     // ============================================
-    // KONFIGURASI SUPABASE (WAJIB DIISI!)
+    // KONFIGURASI SUPABASE
     // ============================================
-    const SUPABASE_URL = 'https://nszqigajhtnmppxsomsw.supabase.co'; // ← GANTI
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zenFpZ2FqaHRubXBweHNvbXN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDgwOTQsImV4cCI6MjExMTQyNDA5NH0.dpjIPkvvlN6XOFFHttf6WILiG48kNbFgw-CXvYYDmow'; // ← GANTI
+    const SUPABASE_URL = 'https://nszqigajhtnmppxsomsw.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zenFpZ2FqaHRubXBweHNvbXN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDgwOTQsImV4cCI6MjExMTQyNDA5NH0.dpjIPkvvlN6XOFFHttf6WILiG48kNbFgw-CXvYYDmow';
     
     // Inisialisasi Supabase
     const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    
+    // Debug mode (set false untuk production)
+    const DEBUG_MODE = true;
     
     // ============================================
     // UTILITY FUNCTIONS
@@ -324,6 +346,13 @@
       setTimeout(() => {
         alertBox.style.display = 'none';
       }, 5000);
+    }
+    
+    function showDebugInfo(info) {
+      if (!DEBUG_MODE) return;
+      const debugDiv = document.getElementById('debugInfo');
+      debugDiv.textContent = JSON.stringify(info, null, 2);
+      debugDiv.style.display = 'block';
     }
     
     function showLoading(button, isLoading) {
@@ -359,6 +388,8 @@
       showLoading(btnLogin, true);
       
       try {
+        console.log('🔐 Mencoba login sebagai:', idPetugas);
+        
         // 1. Login via Supabase Auth
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
           email: idToEmail(idPetugas),
@@ -366,8 +397,17 @@
         });
         
         if (authError) {
-          throw new Error(authError.message);
+          console.error('❌ Auth error:', authError);
+          
+          // Pesan error yang lebih informatif
+          let errorMsg = authError.message;
+          if (authError.message.includes('Invalid login credentials')) {
+            errorMsg = 'ID Petugas atau Password salah. Pastikan:\n1. ID Petugas benar (contoh: OPI-PPA-2)\n2. Password default: bbwsop3\n3. Akun sudah dibuat di Supabase Auth';
+          }
+          throw new Error(errorMsg);
         }
+        
+        console.log('✅ Auth berhasil:', authData.user.email);
         
         // 2. Ambil data user dari tabel public.users
         const { data: userData, error: userError } = await supabase
@@ -377,31 +417,45 @@
           .single();
         
         if (userError) {
-          throw new Error('Data user tidak ditemukan: ' + userError.message);
+          console.error('❌ User data error:', userError);
+          
+          // Jika error karena RLS atau data tidak ada
+          if (userError.code === 'PGRST116') {
+            throw new Error('Data user tidak ditemukan di database. Hubungi admin untuk memastikan akun Anda sudah di-setup dengan benar.');
+          }
+          throw new Error('Gagal mengambil data user: ' + userError.message);
         }
         
+        console.log('✅ User data:', userData);
+        showDebugInfo({ auth: authData.user.email, user: userData });
+        
         // 3. Simpan session ke localStorage
-        localStorage.setItem('user_session', JSON.stringify({
+        const sessionData = {
           id_petugas: userData.id_petugas,
           nama: userData.nama,
           jabatan: userData.jabatan,
           ppk: userData.ppk,
           daerah_irigasi: userData.daerah_irigasi,
-          access_token: authData.session.access_token
-        }));
+          access_token: authData.session.access_token,
+          login_time: new Date().toISOString()
+        };
+        
+        localStorage.setItem('user_session', JSON.stringify(sessionData));
         
         // 4. Cek apakah perlu ganti password
         if (userData.force_pwd_change) {
+          console.log('⚠️ Force password change required');
           document.getElementById('changePasswordModal').classList.add('active');
           showLoading(btnLogin, false);
           return;
         }
         
         // 5. Redirect sesuai role
+        console.log('🚀 Redirecting to:', userData.jabatan);
         redirectByRole(userData.jabatan);
         
       } catch (error) {
-        console.error('Login error:', error);
+        console.error('❌ Login error:', error);
         showAlert('Login gagal: ' + error.message);
         showLoading(btnLogin, false);
       }
@@ -436,12 +490,16 @@
       btnChange.innerHTML = '<span class="loading"></span> Menyimpan...';
       
       try {
+        console.log('🔑 Mengganti password...');
+        
         // 1. Update password di Supabase Auth
         const { error: authError } = await supabase.auth.updateUser({
           password: newPassword
         });
         
         if (authError) throw new Error(authError.message);
+        
+        console.log('✅ Password di Auth berhasil diupdate');
         
         // 2. Update force_pwd_change = false di public.users
         const session = JSON.parse(localStorage.getItem('user_session'));
@@ -451,6 +509,8 @@
           .eq('id_petugas', session.id_petugas);
         
         if (updateError) throw new Error(updateError.message);
+        
+        console.log('✅ force_pwd_change diupdate ke false');
         
         // 3. Update session lokal
         session.force_pwd_change = false;
@@ -465,7 +525,7 @@
         }, 1000);
         
       } catch (error) {
-        console.error('Change password error:', error);
+        console.error('❌ Change password error:', error);
         modalAlert.className = 'alert alert-error';
         modalAlert.textContent = 'Gagal ganti password: ' + error.message;
         modalAlert.style.display = 'block';
@@ -487,6 +547,7 @@
       };
       
       const targetPage = roleRoutes[jabatan] || 'home.html';
+      console.log('🎯 Redirecting to:', targetPage);
       window.location.href = targetPage;
     }
     
@@ -499,20 +560,31 @@
       if (session) {
         try {
           const parsed = JSON.parse(session);
+          console.log('📱 Session ditemukan:', parsed.id_petugas);
           
           // Cek apakah session masih valid
-          const { data: { user } } = await supabase.auth.getUser();
+          const { data: { user }, error } = await supabase.auth.getUser();
+          
+          if (error) {
+            console.warn('⚠️ Session invalid:', error.message);
+            localStorage.removeItem('user_session');
+            return;
+          }
           
           if (user) {
+            console.log('✅ Session valid, redirecting...');
             // Session masih valid, redirect langsung
             redirectByRole(parsed.jabatan);
           } else {
-            // Session expired, hapus
+            console.warn('⚠️ No user found, clearing session');
             localStorage.removeItem('user_session');
           }
         } catch (e) {
+          console.error('❌ Session check error:', e);
           localStorage.removeItem('user_session');
         }
+      } else {
+        console.log('📱 No session found, showing login form');
       }
     });
   </script>
