@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#007AFF" />
+  <title>Login - SiPelapor BBWS Brantas</title>
+  
+  <!-- Supabase JS (CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .login-container {
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 40px 30px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+    
+    .logo-section {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    
+    .logo-icon {
+      width: 80px;
+      height: 80px;
+      background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+      border-radius: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 15px;
+      box-shadow: 0 10px 30px rgba(0, 122, 255, 0.3);
+    }
+    
+    .logo-icon svg {
+      width: 40px;
+      height: 40px;
+      fill: white;
+    }
+    
+    .app-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: #1a1a1a;
+      margin-bottom: 5px;
+    }
+    
+    .app-subtitle {
+      font-size: 14px;
+      color: #666;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    .form-label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #333;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .form-input {
+      width: 100%;
+      padding: 15px 18px;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      font-size: 16px;
+      transition: all 0.3s;
+      background: #f8f9fa;
+    }
+    
+    .form-input:focus {
+      outline: none;
+      border-color: #007AFF;
+      background: white;
+      box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.1);
+    }
+    
+    .btn-login {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-top: 10px;
+    }
+    
+    .btn-login:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(0, 122, 255, 0.4);
+    }
+    
+    .btn-login:active {
+      transform: translateY(0);
+    }
+    
+    .btn-login:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .alert {
+      padding: 12px 15px;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 20px;
+      display: none;
+    }
+    
+    .alert-error {
+      background: #fee;
+      color: #c33;
+      border: 1px solid #fcc;
+    }
+    
+    .alert-success {
+      background: #efe;
+      color: #3c3;
+      border: 1px solid #cfc;
+    }
+    
+    .loading {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 0.8s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .footer-info {
+      text-align: center;
+      margin-top: 25px;
+      font-size: 12px;
+      color: #888;
+    }
+    
+    /* Modal Ganti Password */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    
+    .modal-overlay.active {
+      display: flex;
+    }
+    
+    .modal-content {
+      background: white;
+      border-radius: 20px;
+      padding: 30px;
+      width: 100%;
+      max-width: 400px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #1a1a1a;
+    }
+    
+    .modal-desc {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="logo-section">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+      <h1 class="app-title">SiPelapor</h1>
+      <p class="app-subtitle">BBWS Brantas - Pelaporan Lapangan</p>
+    </div>
+    
+    <div id="alertBox" class="alert"></div>
+    
+    <form id="loginForm">
+      <div class="form-group">
+        <label class="form-label" for="idPetugas">ID Petugas</label>
+        <input 
+          type="text" 
+          id="idPetugas" 
+          class="form-input" 
+          placeholder="Contoh: OPI-PPA-2"
+          autocomplete="username"
+          required
+        />
+      </div>
+      
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input 
+          type="password" 
+          id="password" 
+          class="form-input" 
+          placeholder="Masukkan password"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+      
+      <button type="submit" class="btn-login" id="btnLogin">
+        Masuk
+      </button>
+    </form>
+    
+    <div class="footer-info">
+      <p>© 2026 BBWS Brantas</p>
+      <p style="margin-top: 5px;">Program Mandiri - Zero Cost</p>
+    </div>
+  </div>
+  
+  <!-- Modal Ganti Password -->
+  <div class="modal-overlay" id="changePasswordModal">
+    <div class="modal-content">
+      <h2 class="modal-title">🔐 Ganti Password</h2>
+      <p class="modal-desc">
+        Anda login dengan password default. 
+        <strong>Wajib</strong> ganti password sebelum melanjutkan.
+      </p>
+      
+      <div id="modalAlert" class="alert"></div>
+      
+      <form id="changePasswordForm">
+        <div class="form-group">
+          <label class="form-label">Password Baru</label>
+          <input 
+            type="password" 
+            id="newPassword" 
+            class="form-input" 
+            placeholder="Min. 6 karakter"
+            minlength="6"
+            required
+          />
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label">Konfirmasi Password</label>
+          <input 
+            type="password" 
+            id="confirmPassword" 
+            class="form-input" 
+            placeholder="Ulangi password baru"
+            minlength="6"
+            required
+          />
+        </div>
+        
+        <button type="submit" class="btn-login" id="btnChangePassword">
+          Simpan Password Baru
+        </button>
+      </form>
+    </div>
+  </div>
+  
+  <script>
+    // ============================================
+    // KONFIGURASI SUPABASE (WAJIB DIISI!)
+    // ============================================
+    const SUPABASE_URL = 'https://nszqigajhtnmppxsomsw.supabase.co'; // ← GANTI
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5zenFpZ2FqaHRubXBweHNvbXN3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDgwOTQsImV4cCI6MjExMTQyNDA5NH0.dpjIPkvvlN6XOFFHttf6WILiG48kNbFgw-CXvYYDmow'; // ← GANTI
+    
+    // Inisialisasi Supabase
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    
+    // ============================================
+    // UTILITY FUNCTIONS
+    // ============================================
+    function showAlert(message, type = 'error') {
+      const alertBox = document.getElementById('alertBox');
+      alertBox.className = `alert alert-${type}`;
+      alertBox.textContent = message;
+      alertBox.style.display = 'block';
+      
+      setTimeout(() => {
+        alertBox.style.display = 'none';
+      }, 5000);
+    }
+    
+    function showLoading(button, isLoading) {
+      if (isLoading) {
+        button.disabled = true;
+        button.innerHTML = '<span class="loading"></span> Memproses...';
+      } else {
+        button.disabled = false;
+        button.innerHTML = 'Masuk';
+      }
+    }
+    
+    // Convert ID Petugas ke email format
+    function idToEmail(idPetugas) {
+      return idPetugas.toLowerCase().trim() + '@bbws-brantas.local';
+    }
+    
+    // ============================================
+    // LOGIN HANDLER
+    // ============================================
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const idPetugas = document.getElementById('idPetugas').value.trim().toUpperCase();
+      const password = document.getElementById('password').value;
+      const btnLogin = document.getElementById('btnLogin');
+      
+      if (!idPetugas || !password) {
+        showAlert('ID Petugas dan Password wajib diisi');
+        return;
+      }
+      
+      showLoading(btnLogin, true);
+      
+      try {
+        // 1. Login via Supabase Auth
+        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+          email: idToEmail(idPetugas),
+          password: password
+        });
+        
+        if (authError) {
+          throw new Error(authError.message);
+        }
+        
+        // 2. Ambil data user dari tabel public.users
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('id_petugas, nama, jabatan, ppk, daerah_irigasi, force_pwd_change')
+          .eq('id_petugas', idPetugas)
+          .single();
+        
+        if (userError) {
+          throw new Error('Data user tidak ditemukan: ' + userError.message);
+        }
+        
+        // 3. Simpan session ke localStorage
+        localStorage.setItem('user_session', JSON.stringify({
+          id_petugas: userData.id_petugas,
+          nama: userData.nama,
+          jabatan: userData.jabatan,
+          ppk: userData.ppk,
+          daerah_irigasi: userData.daerah_irigasi,
+          access_token: authData.session.access_token
+        }));
+        
+        // 4. Cek apakah perlu ganti password
+        if (userData.force_pwd_change) {
+          document.getElementById('changePasswordModal').classList.add('active');
+          showLoading(btnLogin, false);
+          return;
+        }
+        
+        // 5. Redirect sesuai role
+        redirectByRole(userData.jabatan);
+        
+      } catch (error) {
+        console.error('Login error:', error);
+        showAlert('Login gagal: ' + error.message);
+        showLoading(btnLogin, false);
+      }
+    });
+    
+    // ============================================
+    // GANTI PASSWORD HANDLER
+    // ============================================
+    document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const newPassword = document.getElementById('newPassword').value;
+      const confirmPassword = document.getElementById('confirmPassword').value;
+      const btnChange = document.getElementById('btnChangePassword');
+      const modalAlert = document.getElementById('modalAlert');
+      
+      if (newPassword !== confirmPassword) {
+        modalAlert.className = 'alert alert-error';
+        modalAlert.textContent = 'Password tidak cocok';
+        modalAlert.style.display = 'block';
+        return;
+      }
+      
+      if (newPassword.length < 6) {
+        modalAlert.className = 'alert alert-error';
+        modalAlert.textContent = 'Password minimal 6 karakter';
+        modalAlert.style.display = 'block';
+        return;
+      }
+      
+      btnChange.disabled = true;
+      btnChange.innerHTML = '<span class="loading"></span> Menyimpan...';
+      
+      try {
+        // 1. Update password di Supabase Auth
+        const { error: authError } = await supabase.auth.updateUser({
+          password: newPassword
+        });
+        
+        if (authError) throw new Error(authError.message);
+        
+        // 2. Update force_pwd_change = false di public.users
+        const session = JSON.parse(localStorage.getItem('user_session'));
+        const { error: updateError } = await supabase
+          .from('users')
+          .update({ force_pwd_change: false })
+          .eq('id_petugas', session.id_petugas);
+        
+        if (updateError) throw new Error(updateError.message);
+        
+        // 3. Update session lokal
+        session.force_pwd_change = false;
+        localStorage.setItem('user_session', JSON.stringify(session));
+        
+        // 4. Tutup modal & redirect
+        document.getElementById('changePasswordModal').classList.remove('active');
+        showAlert('Password berhasil diganti!', 'success');
+        
+        setTimeout(() => {
+          redirectByRole(session.jabatan);
+        }, 1000);
+        
+      } catch (error) {
+        console.error('Change password error:', error);
+        modalAlert.className = 'alert alert-error';
+        modalAlert.textContent = 'Gagal ganti password: ' + error.message;
+        modalAlert.style.display = 'block';
+        btnChange.disabled = false;
+        btnChange.innerHTML = 'Simpan Password Baru';
+      }
+    });
+    
+    // ============================================
+    // REDIRECT BY ROLE
+    // ============================================
+    function redirectByRole(jabatan) {
+      const roleRoutes = {
+        'PPA': 'home.html',
+        'Pekarya': 'home.html',
+        'Staf Pengamat': 'dashboard-staf.html',
+        'Admin': 'admin.html',
+        'Pimpinan': 'dashboard-pimpinan.html'
+      };
+      
+      const targetPage = roleRoutes[jabatan] || 'home.html';
+      window.location.href = targetPage;
+    }
+    
+    // ============================================
+    // CEK SESSION SAAT LOAD
+    // ============================================
+    window.addEventListener('load', async () => {
+      const session = localStorage.getItem('user_session');
+      
+      if (session) {
+        try {
+          const parsed = JSON.parse(session);
+          
+          // Cek apakah session masih valid
+          const { data: { user } } = await supabase.auth.getUser();
+          
+          if (user) {
+            // Session masih valid, redirect langsung
+            redirectByRole(parsed.jabatan);
+          } else {
+            // Session expired, hapus
+            localStorage.removeItem('user_session');
+          }
+        } catch (e) {
+          localStorage.removeItem('user_session');
+        }
+      }
+    });
+  </script>
+</body>
+</html>
